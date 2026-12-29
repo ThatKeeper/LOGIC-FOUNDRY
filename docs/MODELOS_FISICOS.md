@@ -36,7 +36,7 @@ La integridad baja sólo por encima de la temperatura de daño de la pieza, más
 | Deterioro | Integridad por debajo del 90 % |
 | Fallo parcial | Integridad por debajo del 50 % |
 | Fallo permanente | La pieza queda abierta, en corto o sin respuesta |
-| Destrucción | Sigue recibiendo energía después de fallar |
+| Destrucción | Falla estando ya por encima de su temperatura de destrucción |
 
 No hay fallos al azar. La causa que se muestra es el límite más rebasado en ese momento, con su valor y su máximo.
 

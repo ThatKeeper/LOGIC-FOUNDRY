@@ -305,7 +305,12 @@ export class Simulator {
     return this.nl.nodeNet[a] === this.nl.nodeNet[b] ? 0.05 : Infinity;
   }
   /** Peor estado de un componente de primer nivel, mirando también en su interior. */
-  topHealth(id: string): Health | null { const own = this.thermals.get(id); if (own) return own.h; let w: Health | null = null; const p = id + '/'; for (const [k, t] of this.thermals) if (k.startsWith(p) && (!w || t.h.stage > w.stage || (t.h.stage === w.stage && t.h.temp > w.temp))) w = t.h; return w; }
+  private inner: Map<string, Thermal[]> | null = null;
+  topHealth(id: string): Health | null {
+    const own = this.thermals.get(id); if (own) return own.h;
+    if (!this.inner) { this.inner = new Map(); for (const [k, t] of this.thermals) { const n = k.indexOf('/'); if (n < 0) continue; const top = k.slice(0, n), l = this.inner.get(top); if (l) l.push(t); else this.inner.set(top, [t]); } }
+    let w: Health | null = null; for (const t of this.inner.get(id) ?? []) if (!w || t.h.stage > w.stage || (t.h.stage === w.stage && t.h.temp > w.temp)) w = t.h; return w;
+  }
 
   /* ---------- Registro para instrumentos ---------- */
   watchLogic(id: string, node: number) { if (node < 0) return; let n = this.nl.nodeNet[node]; if (this.anodeOf[node] >= 0) { this.watch(id, () => { const l = this.logic(node); return l.b ? 0.5 : l.a; }); return; } const t = this.trace(id); const l = this.watchNet.get(n) ?? []; l.push(t); this.watchNet.set(n, l); push(t, this.time, this.engine.netA[n], this.engine.netB[n]); }

@@ -1,3 +1,4 @@
+import type { ComponentDef } from '../core/components/types';
 import type { Simulator, Fx } from '../core/sim/simulator';
 import { boxOf, compShape, isCustom, pinPos, type Circuit, type Comp, type CustomDef, type End, type ProbeDef } from '../core/project/model';
 import { routeWire, type Pt } from '../core/editor/route';
@@ -29,9 +30,10 @@ function baseOf(k: Comp, s: Shape, props: any, cs: Record<string, CustomDef>) {
 const drawText = (g: G, t: TextOp, rot: number) => { const [s, x, y, col, al = 'l'] = t; if (rot !== 2) { text(g, s, x, y, col, al); return; } const w = textW(s), l = al === 'l' ? x : al === 'c' ? x - w / 2 : x - w; g.save(); g.translate(Math.round(l + w), Math.round(y + 5)); g.rotate(Math.PI); text(g, s, 0, 0, col); g.restore(); };
 const orient = (g: G, k: { x: number; y: number; rot: number }, s: Shape) => { g.translate(k.x * U, k.y * U); if (k.rot === 1) { g.translate(s.h * U, 0); g.rotate(Math.PI / 2); } else if (k.rot === 2) { g.translate(s.w * U, s.h * U); g.rotate(Math.PI); } else if (k.rot === 3) { g.translate(0, s.w * U); g.rotate(-Math.PI / 2); } };
 
+const fulls = new WeakMap<object, { d: unknown; p: any }>(), fullProps = (d: ComponentDef, k: Comp) => { let h = fulls.get(k.props); if (h?.d !== d) fulls.set(k.props, h = { d, p: { ...defaults(d), ...k.props } }); return h!.p; };
 /** Dibuja un componente suelto (biblioteca, fantasma, iconos). */
 export function drawComp(g: G, k: Comp, cs: Record<string, CustomDef>, live: Live = idleLive(), h?: Health | null, look?: Pick<Look, 'light'>, glows?: { x: number; y: number; r: number; c: string; k: number }[]) {
-  const def = defOf(k.kind, cs); if (!def) return; const props = { ...defaults(def), ...k.props }, s = compShape(k, cs);
+  const def = defOf(k.kind, cs); if (!def) return; const props = fullProps(def, k), s = compShape(k, cs);
   if (k.kind === 'junction') return;
   const b = baseOf(k, s, props, cs), P = painter(k.kind, custOf(k, cs)), ops: TextOp[] = [], lit: GlowOp[] = [];
   const paint = (q: G) => { q.drawImage(b.c, -M, -M); P.live?.({ p: new Pen(q), w: s.w * U, h: s.h * U, s, pr: props, T: (...a) => ops.push(a), L: live, glow: (...a) => lit.push(a) }); for (const t of b.txt) drawText(q, t, k.rot); for (const t of ops) drawText(q, t, k.rot); };

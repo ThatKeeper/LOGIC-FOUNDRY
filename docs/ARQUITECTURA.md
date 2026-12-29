@@ -49,6 +49,8 @@ Los pasos están alineados con el tiempo simulado. El mismo circuito con las mis
 
 **Píxeles enteros.** El lienzo se dibuja a la resolución del píxel del juego y se amplía sin suavizado. Los niveles de zoom por encima de 1 son enteros.
 
+**Límite conocido de dibujo.** Con una CPU completa en pantalla la interfaz va a 60 fotogramas por segundo. Con unas 2000 piezas visibles a la vez baja a unos 16 en un equipo sin aceleración gráfica (el contenedor de pruebas). Sólo se dibuja lo que cabe en la vista, así que acercarse o usar el modo de rendimiento reducido lo alivia.
+
 ## Almacenamiento
 
 En escritorio, cada proyecto es un archivo en la carpeta de datos de la aplicación, escrito en un temporal y renombrado al terminar. En navegador se usa IndexedDB. Se guarda 1,5 s después del último cambio y al cerrar la ventana.

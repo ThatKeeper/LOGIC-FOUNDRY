@@ -39,9 +39,10 @@ export class Library {
   customs() { return this.json<Record<string, CustomDef>>('customs', {}); }
 }
 
-/** Guarda un archivo donde elija el usuario. Devuelve false si cancela. */
-export async function exportFile(name: string, text: string): Promise<boolean> {
+/** Guarda un archivo donde elija el usuario. Devuelve false si cancela y 'copied' si el visor no permite descargas y se ha copiado al portapapeles. */
+export async function exportFile(name: string, text: string): Promise<boolean | 'copied'> {
   if (isTauri()) { const { save } = await import('@tauri-apps/plugin-dialog'), path = await save({ defaultPath: name, filters: [{ name: 'Logic Foundry', extensions: ['foundry', 'json'] }] }); if (!path) return false; await invoke('export_file', { path, contents: text }); return true; }
+  if (window.self !== window.top) { await navigator.clipboard.writeText(text); return 'copied'; }
   const u = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000); return true;
 }
 export async function importFile(): Promise<{ name: string; text: string } | null> {

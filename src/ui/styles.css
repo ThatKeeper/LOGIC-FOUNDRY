@@ -84,8 +84,8 @@ table { border-collapse: collapse; width: 100%; } th { font-weight: 400; text-al
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); border: 2px solid var(--out); box-shadow: inset 2px 2px 0 var(--panel-hi), inset -2px -2px 0 var(--panel-lo); } .transport .keys { display: flex; gap: 2px; }
 .lcd { background: #0a1c12; border: 2px solid var(--out); box-shadow: 1px 1px 0 var(--panel-hi); color: var(--on); padding: 4px 8px; min-width: 116px; display: grid; } .lcd b { font-weight: 400; text-align: right; } .lcd em { color: var(--accent); }
 .inline { display: flex; align-items: center; gap: 6px; } .inline select { width: auto; }
-.designer { display: grid; grid-template-columns: 196px 1fr 272px; height: 100%; } .center-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.nav-right .designer { grid-template-columns: 272px 1fr 196px; } .nav-right .designer .palette { order: 3; } .nav-right .designer .side { order: -1; }
+.designer { display: grid; grid-template-columns: 212px 1fr 272px; height: 100%; } .center-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.nav-right .designer { grid-template-columns: 272px 1fr 212px; } .nav-right .designer .palette { order: 3; } .nav-right .designer .side { order: -1; }
 .side { overflow-y: auto; min-height: 0; background: var(--panel-lo); display: flex; flex-direction: column; } .side > .panel { flex: none; }
 .palette { display: flex; flex-direction: column; min-height: 0; } .search { display: flex; align-items: center; gap: 6px; padding: 10px 10px 6px; } .drawers { overflow-y: scroll; flex: 1; min-height: 0; padding: 0 4px 8px 8px; }
 .drawer > button { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; background: var(--key); border: 2px solid var(--out); box-shadow: inset 2px 2px 0 var(--key-hi); padding: 0 6px; margin-top: 4px; } .drawer > button b { margin-left: auto; color: var(--dim); font-weight: 400; }
@@ -151,3 +151,6 @@ table { border-collapse: collapse; width: 100%; } th { font-weight: 400; text-al
   .device header, .device .head { flex-wrap: wrap; }
   .foundry { grid-template-columns: 290px 1fr 250px; } .code { grid-template-columns: 54px 1fr; }
 }
+
+/* WebKit (macOS y Linux) dibuja sus propios desplegables si no se desactiva su aspecto. */
+select { appearance: none; -webkit-appearance: none; padding-right: 22px; background-image: linear-gradient(var(--ink), var(--ink)), linear-gradient(var(--ink), var(--ink)), linear-gradient(var(--ink), var(--ink)); background-repeat: no-repeat; background-size: 10px 2px, 6px 2px, 2px 2px; background-position: right 8px top calc(50% - 2px), right 10px top 50%, right 12px top calc(50% + 2px); }

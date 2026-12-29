@@ -52,7 +52,13 @@ export function defOf(kind: string, customs: Record<string, CustomDef>): Compone
   };
   cache.set(cd.circuit, { key, def }); return def;
 }
-export function compShape(c: Comp, customs: Record<string, CustomDef>): Shape { const d = defOf(c.kind, customs); return d ? shapeOf(d, { ...defaults(d), ...c.props }) : { w: 6, h: 4, pins: [] }; }
+/** La forma se consulta en cada fotograma para cada pieza, y sólo depende de la definición y las propiedades (que nunca se modifican en el sitio). */
+const shapes = new WeakMap<Props, { d: ComponentDef; s: Shape }>();
+export function compShape(c: Comp, customs: Record<string, CustomDef>): Shape {
+  const d = defOf(c.kind, customs); if (!d) return { w: 6, h: 4, pins: [] };
+  const hit = shapes.get(c.props); if (hit?.d === d) return hit.s;
+  const s = shapeOf(d, { ...defaults(d), ...c.props }); shapes.set(c.props, { d, s }); return s;
+}
 export function makeComp(kind: string, x: number, y: number, customs: Record<string, CustomDef> = {}, props: Props = {}, id = uid()): Comp {
   const d = defOf(kind, customs); if (!d) throw new Error('Componente desconocido: ' + kind);
   return { id, kind, x, y, rot: 0, props: { ...defaults(d), ...props } };
