@@ -1,5 +1,6 @@
 import { FORMAT, FORMAT_VERSION, defaultSettings, isCustom, newProject, type Circuit, type CustomDef, type Project } from './model';
 import { getDef } from '../components/registry';
+import { validateIsa } from '../cpu/isa';
 
 /** Migraciones: cada una convierte de la versión n a la n+1. Ver docs/FORMATO.md. */
 const MIGRATIONS: Record<number, (d: any) => any> = {
@@ -8,12 +9,26 @@ const MIGRATIONS: Record<number, (d: any) => any> = {
 };
 export class FormatError extends Error {}
 
+/** Completa y acota las propiedades: un archivo editado a mano no puede romper el motor. */
+function cleanProps(kind: string, raw: any): Record<string, any> {
+  const p: Record<string, any> = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
+  for (const d of getDef(kind)?.props ?? []) {
+    const v = p[d.key]; let ok = v !== undefined && v !== null;
+    if (ok && d.type === 'number') { ok = typeof v === 'number' && Number.isFinite(v); if (ok) p[d.key] = Math.min(d.max ?? Infinity, Math.max(d.min ?? -Infinity, d.int ? Math.round(v) : v)); }
+    else if (ok && d.type === 'select') ok = d.options.some(o => o.v === v);
+    else if (ok && d.type === 'memory') ok = Array.isArray(v) && v.every(Number.isFinite);
+    else if (ok && d.type === 'microcode') { try { ok = !validateIsa(v).length; } catch { ok = false; } }
+    else if (ok) ok = typeof v === typeof d.def;
+    if (!ok) p[d.key] = structuredClone(d.def);
+  }
+  return p;
+}
 function cleanCircuit(c: any, customs: Record<string, CustomDef>, warn: string[]): Circuit {
   const out: Circuit = { comps: {}, wires: {} };
   for (const [id, k] of Object.entries<any>(c?.comps ?? {})) {
     if (!k || typeof k.kind !== 'string' || !Number.isFinite(k.x) || !Number.isFinite(k.y)) { warn.push(`Componente ${id} ilegible: omitido`); continue; }
     if (isCustom(k.kind) ? !customs[k.kind.slice(7)] : !getDef(k.kind)) { warn.push(`Componente desconocido "${k.kind}": omitido`); continue; }
-    out.comps[id] = { id, kind: k.kind, x: k.x, y: k.y, rot: ([0, 1, 2, 3].includes(k.rot) ? k.rot : 0), props: k.props && typeof k.props === 'object' ? k.props : {}, ...(k.label ? { label: String(k.label) } : {}), ...(k.group ? { group: String(k.group) } : {}) };
+    out.comps[id] = { id, kind: k.kind, x: k.x, y: k.y, rot: ([0, 1, 2, 3].includes(k.rot) ? k.rot : 0), props: cleanProps(k.kind, k.props), ...(k.label ? { label: String(k.label) } : {}), ...(k.group ? { group: String(k.group) } : {}) };
   }
   for (const [id, w] of Object.entries<any>(c?.wires ?? {})) {
     if (!w?.a || !w?.b || !out.comps[w.a.c] || !out.comps[w.b.c]) { warn.push(`Cable ${id} sin extremos: omitido`); continue; }

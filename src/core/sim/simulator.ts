@@ -221,9 +221,17 @@ export class Simulator {
     } else { h.failMode = t.w ? 'open' : t.e && t.e.model !== chipModel ? t.e.model.failMode?.(cause, t.e) ?? 'open' : 'dead'; h.destroyed = h.temp >= (t.spec.tDestroy ?? Infinity); if (!t.spec.sacrificial) h.scorch = 1; }
     const path = t.comp?.path ?? t.wire!.path;
     this.fx.push({ type: t.spec.sacrificial ? 'melt' : h.destroyed ? 'pop' : 'spark', path, wire: !!t.w }); if (!t.spec.sacrificial) this.fx.push({ type: 'smoke', path, wire: !!t.w });
-    this.snapBefore = new Map(this.solver?.comps.filter(e => e !== t.e && e.model !== chipModel).map(e => [e, e.i]));
+    const near = this.island(t); this.snapBefore = new Map([...near].filter(e => e !== t.e && e.model !== chipModel).map(e => [e, e.i]));
     this.applyFault(t); this.dirty = !!this.solver;
     if (t.unit >= 0) this.engine.evalUnit(t.unit);
+  }
+  /** Piezas a las que puede llegar el efecto de una avería: las unidas eléctricamente sin pasar por masa, que mantiene fijo su potencial. */
+  private island(t: Thermal): Set<EComp> {
+    const seen = new Set<EComp>(), S = this.solver; if (!S) return seen; const gnd = new Set<number>(), at = new Map<number, EComp[]>(), wires = new Map<number, number[]>(), nodes = new Set<number>(), q: number[] = t.e ? [...t.e.n] : t.w ? [t.w.a, t.w.b] : [];
+    for (const e of S.comps) { if (this.nl.comps[e.comp].kind === 'gnd') e.n.forEach(n => gnd.add(n)); for (const n of e.n) { const l = at.get(n); if (l) l.push(e); else at.set(n, [e]); } }
+    for (const w of S.wires) for (const [a, b] of [[w.a, w.b], [w.b, w.a]]) { const l = wires.get(a); if (l) l.push(b); else wires.set(a, [b]); }
+    while (q.length) { const n = q.pop()!; if (nodes.has(n)) continue; nodes.add(n); if (gnd.has(n)) continue; for (const b of wires.get(n) ?? []) q.push(b); for (const e of at.get(n) ?? []) if (!seen.has(e)) { seen.add(e); q.push(...e.n); } }
+    return seen;
   }
   private snapBefore = new Map<EComp, number>();
   private applyFault(t: Thermal) {
@@ -244,7 +252,7 @@ export class Simulator {
   private resolveConsequences(p: { a: Accident; before: Map<EComp, number> }) {
     const out: string[] = [];
     for (const [e, was] of p.before) {
-      const A = Math.abs(was), B = Math.abs(e.i); if (Math.max(A, B) < 5e-4 || ['gnd', 'ammeter', 'voltmeter'].includes(this.nl.comps[e.comp].kind)) continue;
+      const A = Math.abs(was), B = Math.abs(e.i); if (Math.max(A, B) < 5e-4 || ['gnd', 'ammeter', 'voltmeter', 'siggen'].includes(this.nl.comps[e.comp].kind)) continue;
       const n = this.nl.comps[e.comp].name; if (B < A * 0.1) out.push(`${n} se quedó sin corriente (antes ${formatQty(A, 'A')})`); else if (B < A * 0.6) out.push(`${n}: la corriente bajó de ${formatQty(A, 'A')} a ${formatQty(B, 'A')}`); else if (B > A * 1.5) out.push(`${n}: la corriente subió de ${formatQty(A, 'A')} a ${formatQty(B, 'A')}`);
     }
     const c = this.nl.byPath.get(p.a.path); if (c && this.unitOf.has(c.idx)) { const s = new Set<string>(); c.pins.forEach((q, i) => { if (q.dir === 'out' || q.dir === 'io') for (const [k] of this.nl.nets[this.nl.nodeNet[c.node[i]]].terms) if (k !== c.idx) s.add(this.nl.comps[k].name); }); if (s.size) out.push(`Sus salidas quedaron desconectadas; afecta a ${[...s].slice(0, 4).join(', ')}`); }

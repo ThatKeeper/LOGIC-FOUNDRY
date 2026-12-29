@@ -47,7 +47,7 @@ const GL = new Map<string, Glyph>(); let atlas: HTMLCanvasElement | null = null;
 export const FONT_H = 8;
 const CHARS = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~ÁÉÍÓÚÑÜ¿¡°µΩ·×→←↑↓';
 /** Glifos que la fuente no trae o que quedan ilegibles a 8 px (filas de bits, 5 de alto). */
-const EXTRA: Record<string, string[]> = { 'Ω': ['.###.', '#...#', '#...#', '.#.#.', '##.##'], 'µ': ['#..#', '#..#', '#..#', '###.', '#...'], '°': ['##', '##', '..', '..', '..'], '·': ['.', '.', '#', '.', '.'], '×': ['...', '#.#', '.#.', '#.#', '...'], '→': ['..#..', '...#.', '#####', '...#.', '..#..'], '←': ['..#..', '.#...', '#####', '.#...', '..#..'], '↑': ['..#..', '.###.', '#.#.#', '..#..', '..#..'], '↓': ['..#..', '..#..', '#.#.#', '.###.', '..#..'] };
+const EXTRA: Record<string, string[]> = { '&': ['.##..', '#....', '.##.#', '#..#.', '.##.#'], 'Ω': ['.###.', '#...#', '#...#', '.#.#.', '##.##'], 'µ': ['#..#', '#..#', '#..#', '###.', '#...'], '°': ['##', '##', '..', '..', '..'], '·': ['.', '.', '#', '.', '.'], '×': ['...', '#.#', '.#.', '#.#', '...'], '→': ['..#..', '...#.', '#####', '...#.', '..#..'], '←': ['..#..', '.#...', '#####', '.#...', '..#..'], '↑': ['..#..', '.###.', '#.#.#', '..#..', '..#..'], '↓': ['..#..', '..#..', '#.#.#', '.###.', '..#..'] };
 export async function loadPixelFont() {
   try { await document.fonts.load('8px Silkscreen'); } catch { /* se usa la fuente de reserva */ }
   const c = mkCanvas(CHARS.length * 10, FONT_H + 2), g = g2d(c); g.font = '8px Silkscreen, monospace'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; let x = 0; GL.clear(); tinted.clear();

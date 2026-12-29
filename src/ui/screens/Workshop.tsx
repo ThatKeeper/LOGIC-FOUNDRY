@@ -1,0 +1,39 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { act, useStore } from '../store';
+import { rt } from '../runtime';
+import { drawRoom, ROOM, RUGS, SPOTS } from '../../render/room';
+import { SceneRenderer } from '../../render/scene';
+import { g2d, mkCanvas, U } from '../../render/pixel';
+import { boundsOf } from '../../core/editor/ops';
+import { lookOf } from '../settings';
+import { askNew, Empty, Key, Lamp, Panel, Row, Sel, simTime, Tape, Toggle, when } from '../kit';
+import type { Circuit, CustomDef } from '../../core/project/model';
+
+/** Miniatura fiel del circuito. */
+export function thumb(c: Circuit, customs: Record<string, CustomDef>, w: number, h: number): HTMLCanvasElement | null {
+  const ids = Object.keys(c.comps); if (!ids.length) return null; const b = boundsOf(c, ids, customs)!, W = (b.w + 3) * U, H = (b.h + 3) * U, k = Math.min(1, w / W, h / H), big = mkCanvas(Math.ceil(w / k), Math.ceil(h / k)), look = { ...lookOf(useStore.getState().settings), grid: false, light: 0, particles: 0, anim: false };
+  new SceneRenderer().draw(g2d(big), big.width, big.height, { x: (b.x + b.w / 2) * U - big.width / 2, y: (b.y + b.h / 2) * U - big.height / 2 }, 1, { circuit: c, customs, damage: {}, sim: null, running: false, sel: new Set(), hover: null, ghost: {}, probes: [], look, thermal: false }, 0);
+  const o = mkCanvas(w, h), g = o.getContext('2d')!; g.imageSmoothingEnabled = k < 0.6; g.drawImage(big, 0, 0, w, h); return o;
+}
+/** Tensión y corriente reales que entregan las fuentes del circuito; la lógica pura trabaja a 5 V. */
+const psu = (on: boolean): [number, number] => { const m = rt.sim; if (!on || !m) return [0, 0]; let v = 0, i = 0; for (const c of m.nl.comps) if (['vcc', 'psu', 'psu-adj', 'battery'].includes(c.kind)) { const e = m.ecomp(c.path); if (e) { i += Math.abs(e.i); v = Math.max(v, Math.abs(m.voltage(c.node[0]) ?? 0)); } } return [v || (m.nl.comps.some(c => c.def.logic) ? 5 : 0), i]; };
+export function Workshop() {
+  const host = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), [box, setBox] = useState({ s: 2, ox: 0, oy: 0 }), [hover, setHover] = useState<string | null>(null), [deco, setDeco] = useState(false), hr = useRef(hover); hr.current = hover;
+  const s = useStore(q => q.settings), p = useStore(q => q.project), metas = useStore(q => q.metas), inc = useStore(q => q.incidents), running = useStore(q => q.running), tick = useStore(q => q.tick), store = useStore(q => q.storeKind), done = useStore(q => q.done), b = s.bench, recent = metas.filter(m => !m.template).slice(0, 5), hurt = Object.values(p?.damage ?? {}).filter(h => h.failMode).length;
+  const days = inc[0] ? Math.floor((Date.now() - +new Date(inc[0].date)) / 864e5) : -1, mini = useMemo(() => (p ? thumb(p.circuit, p.customs, 56, 20) : null), [p?.circuit]); void tick;
+  const st = useRef<any>(null); st.current = { s, days, running: running && !!p, p, hurt: hurt > 0, mini };
+  useEffect(() => {
+    let raf = 0, W = 0, H = 0, ox = 0, oy = 0, last = 0; const size = () => { const e = host.current!; const cw = e.clientWidth, ch = e.clientHeight, k = Math.max(1, Math.floor(Math.min(cw / 340, ch / 222) + 0.02)); W = Math.ceil(cw / k); H = Math.ceil(ch / k); ox = Math.floor((W - ROOM.w) / 2); oy = Math.floor((H - ROOM.h) * 0.74); const c = cv.current!; c.width = W; c.height = H; c.style.width = W * k + 'px'; c.style.height = H * k + 'px'; setBox({ s: k, ox, oy }); };
+    size(); const ro = new ResizeObserver(size); ro.observe(host.current!);
+    const f = (t: number) => { raf = requestAnimationFrame(f); if (t - last < (st.current.s.perf ? 250 : 45)) return; last = t; const q = st.current, tr = q.p?.probes[0] && rt.sim?.traces.get(q.p.probes[0].id), lab = q.p?.program.source.split('\n').map((x: string) => x.replace(/;.*/, '').trim()).filter(Boolean).slice(0, 3) as string[] | undefined; drawRoom(g2d(cv.current!), W, H, ox, oy, { bench: q.s.bench, days: q.days, running: q.running, project: !!q.p, hurt: q.hurt, light: q.s.perf ? 0.4 : q.s.light, anim: q.s.anim, hover: hr.current, mini: q.mini, wave: tr && tr.t.length > 4 ? tr.v.slice(-50).map((v: number, _: number, a: number[]) => (v - Math.min(...a)) / (Math.max(...a) - Math.min(...a) || 1)) : [], screen: lab?.length ? lab : ['LISTO'], psu: psu(q.running) }, t); };
+    raf = requestAnimationFrame(f); return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, []);
+  const open = (id: string) => { if (id === 'designer' && !p) return askNew(); act.go(id === 'incidents' ? 'diagnostics' : (id as any)); }, set = (x: Partial<typeof b>) => act.setSettings({ bench: { ...b, ...x } });
+  return <div className="workshop"><div className="room" ref={host}><canvas ref={cv} className="pix" aria-hidden />
+    {SPOTS.map(z => <button key={z.id} type="button" className="spot" aria-label={z.id === 'incidents' ? `Diagnostics. ${days < 0 ? 'Sin averías registradas' : days + ' días sin averías'}` : z.label} style={{ left: (z.x + box.ox) * box.s, top: (z.y + box.oy) * box.s, width: z.w * box.s, height: z.h * box.s }} onPointerEnter={() => setHover(z.id)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(z.id)} onBlur={() => setHover(null)} onClick={() => open(z.id)}>{hover === z.id && <Tape c={z.id === 'incidents' ? 'amber' : 'teal'}>{z.label}</Tape>}</button>)}
+    <div className="deco"><Key small icon="broom" on={deco} onClick={() => setDeco(!deco)}>Decorar taller</Key>{deco && <Panel><Row l="Pared"><Sel label="Pared" v={b.wall} set={wall => set({ wall })} opts={[['brick', 'Ladrillo'], ['panel', 'Chapa'], ['tile', 'Azulejo']]} /></Row><Row l="Póster"><Sel label="Póster" v={b.poster} set={poster => set({ poster })} opts={[['schematic', 'Esquema'], ['moon', 'Cohete lunar'], ['none', 'Ninguno']]} /></Row><Row l="Alfombra"><Sel label="Alfombra" v={b.rug} set={rug => set({ rug })} opts={RUGS.map(r => [r, { amber: 'Ámbar', petrol: 'Petróleo', red: 'Granate', none: 'Sin alfombra' }[r]!])} /></Row><Toggle v={b.lamp} set={lamp => set({ lamp })} label="Lámpara encendida" /><Toggle v={b.plant} set={plant => set({ plant })} label="Planta" /><Toggle v={b.cat} set={cat => set({ cat })} label="Gato del taller" /></Panel>}</div></div>
+    <aside className="side"><Panel title="Empezar"><div className="btns wrap"><Key tone="go" icon="plus" onClick={askNew}>Circuito nuevo</Key><Key icon="import" onClick={() => void act.importProject()}>Importar</Key></div></Panel>
+      <Panel title="Recientes">{recent.length ? <ul className="plain recents">{recent.map(m => <li key={m.id}><button type="button" onClick={() => void act.open(m.id)}><Lamp on={m.id === p?.id} /><strong>{m.name}</strong><span>{m.comps} piezas, {when(m.updated)}</span>{m.damaged > 0 && <span className="st5">{m.damaged} averiadas</span>}</button></li>)}</ul> : <Empty>Aún no has guardado ningún circuito.</Empty>}</Panel>
+      <Panel title="Estado del taller">{p ? <><Row l="En la mesa">{p.name}</Row><Row l="Simulación"><Lamp on={running} blink /> {running ? 'En marcha' : 'En pausa'}</Row><Row l="Tiempo simulado">{simTime(rt.sim?.time ?? 0)}</Row><Row l="Piezas averiadas"><span className={hurt ? 'st5' : 'st0'}>{hurt || 'Ninguna'}</span></Row></> : <p className="note">La mesa está libre.</p>}<Row l="Retos superados">{Object.keys(done).length}</Row><Row l="Guardado en">{{ tauri: 'Carpeta de la aplicación', indexeddb: 'Este navegador', memory: 'Sólo esta sesión' }[store] ?? ''}</Row></Panel>
+      <Panel title="Últimos accidentes" tape="red">{inc.length ? <ul className="plain incidents">{inc.slice(0, 5).map((a, i) => <li key={i}><button type="button" onClick={async () => { if (metas.some(m => m.id === a.project) && a.project !== p?.id) await act.open(a.project, 'diagnostics'); else act.go('diagnostics'); }}><span>{when(a.date)}</span>{a.summary}</button></li>)}</ul> : <Empty>Nada se ha quemado todavía.</Empty>}</Panel></aside></div>;
+}

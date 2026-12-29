@@ -10,7 +10,7 @@ type Shot = ReturnType<Simulator['snapshot']>;
 /** Puente entre React y el motor: mantiene vivo el simulador, reparte el tiempo de cada fotograma y emite sonido. */
 class Runtime {
   sim: Simulator | null = null; fx: Fx[] = []; history: Shot[] = []; real = 0;
-  private sig = ''; private raf = 0; private last = 0; private lastTick = 0; private lastShot = 0; private lastSound = 0; private scratch: Project['damage'] = {}; private acc = { sim: 0, real: 0 };
+  private sig = ''; private raf = 0; private last = 0; private lastTick = 0; private lastShot = 0; private lastSound = 0; private scratch: Project['damage'] = {}; private logged = new Set<string>(); private acc = { sim: 0, real: 0 };
 
   private signature(c: Circuit) { const cs = Object.values(c.comps), pos = cs.some(k => k.kind === 'fan-e'); return cs.map(k => k.id + k.kind + JSON.stringify(k.props) + (k.label ?? '') + (pos ? k.x + ',' + k.y : '')).join('|') + '#' + Object.values(c.wires).map(w => w.id + w.a.c + w.a.t + w.b.c + w.b.t + (w.label ?? '') + (w.imax ?? '')).join('|'); }
   /** Declara que el motor ya refleja este circuito (cambio aplicado en caliente). */
@@ -23,7 +23,7 @@ class Runtime {
     const prev = fresh || !this.sim || (this.sim.input.damage !== p.damage && !inner) || (inner && this.sim.input.damage === p.damage) ? undefined : this.sim;
     this.sim = new Simulator({ circuit: c, customs: p.customs, damage: inner ? this.scratch : p.damage, settings: p.settings }, prev); if (!prev) this.sim.accidents = inner ? [] : p.accidents;
     if (prev) this.sim.traces = prev.traces; this.history = []; this.attach();
-    this.sim.onAccident = (a, isNew) => { if (!a.date) a.date = new Date().toISOString(); if (isNew || a.stage >= 5) { if (a.consequences.length === 0) toast(a.summary, a.stage >= 5 ? 'bad' : 'warn'); } act.accident(); };
+    this.sim.onAccident = (a, isNew) => { if (!a.date) a.date = new Date().toISOString(); if (isNew || a.stage >= 5) { if (a.consequences.length === 0) toast(a.summary, a.stage >= 5 ? 'bad' : 'warn'); } if (a.stage >= 5 && !this.logged.has(a.id)) { this.logged.add(a.id); act.incident(a.summary); } act.accident(); };
   }
   attach() { const m = this.sim, p = useStore.getState().project; if (!m || !p) return; m.clearWatches(); const ids = new Set(p.probes.map(q => q.id)); for (const k of [...m.traces.keys()]) if (!ids.has(k)) m.traces.delete(k); for (const q of p.probes) { if (q.kind === 'net') { const n = m.nodeOf(q.c, q.t!); if (q.tool === 'logic') m.watchLogic(q.id, n); else m.watchVoltage(q.id, n); } else if (q.kind === 'wire') m.watch(q.id, () => m.wire(q.c)?.i ?? 0); } }
   reset() { const s = useStore.getState(); if (!s.project) return; this.sync(true, true); audio.play('click'); }
@@ -32,6 +32,8 @@ class Runtime {
   step(kind: 'event' | 'clock' | 'ms' = 'event') { const m = this.sim; if (!m) return; useStore.setState({ running: false }); this.shot(); if (kind === 'event') m.stepEvent(); else if (kind === 'ms') m.advance(1e6); else this.clockStep(m); this.after(); }
   /** Avanza hasta el siguiente flanco del primer reloj en marcha. */
   private clockStep(m: Simulator) { const c = m.nl.comps.find(k => k.kind === 'clock' && k.props.run); if (!c) { m.advance(1e6); return; } const v = m.unitState(c.path).v, hz = c.props.hz; for (let i = 0; i < 4000 && m.unitState(c.path).v === v; i++) m.advance(Math.max(1, 1e9 / hz / 200)); m.advance(Math.min(2000, 1e9 / hz / 20)); }
+  /** Ejecuta ciclos de reloj hasta que la unidad de control vuelve al primer paso. */
+  instruction(control: string) { const m = this.sim; if (!m) return; useStore.setState({ running: false }); this.shot(); let left = false; for (let i = 0; i < 40; i++) { this.clockStep(m); const s = m.unitState(control); if (!s || s.halt) break; if (s.t !== 0) left = true; else if (left) break; } this.after(); }
   back() { const m = this.sim; if (!m) return; useStore.setState({ running: false }); let s = this.history.pop(); while (s && s.engine.time >= m.time) s = this.history.pop(); if (s) m.restore(s); else toast('No hay estados anteriores guardados'); this.after(); }
   seek(i: number) { const m = this.sim, s = this.history[i]; if (!m || !s) return; useStore.setState({ running: false }); this.shot(); m.restore(s); this.after(); }
   private after() { this.drain(); useStore.setState(s => ({ tick: s.tick + 1 })); }
