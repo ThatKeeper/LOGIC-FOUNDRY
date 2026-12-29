@@ -51,4 +51,5 @@ Los atajos se consultan y cambian en Settings.
 - [Arquitectura y decisiones](docs/ARQUITECTURA.md)
 - [Modelos físicos y sus límites](docs/MODELOS_FISICOS.md)
 - [Formato de archivo](docs/FORMATO.md)
+- [Guía: un Tetris en la Foundry-8](docs/GUIA_TETRIS.md)
 - [Fases y estado](docs/FASES.md)
