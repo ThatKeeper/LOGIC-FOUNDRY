@@ -1,0 +1,31 @@
+/** Todos los sonidos se sintetizan en el momento: no hay grabaciones ni archivos con derechos de terceros. */
+export type Sound = 'click' | 'switchOn' | 'switchOff' | 'wire' | 'cut' | 'power' | 'powerOff' | 'relay' | 'beep' | 'warn' | 'spark' | 'pop' | 'fizz' | 'melt' | 'repair' | 'error' | 'place' | 'success';
+export interface AudioCfg { enabled: boolean; volume: number; ui: number; ambient: number; alerts: number }
+
+class Audio {
+  private ctx: AudioContext | null = null; private master!: GainNode; private noise!: AudioBuffer; private cfg: AudioCfg = { enabled: true, volume: 0.5, ui: 0.6, ambient: 0.25, alerts: 0.7 };
+  private last = new Map<string, number>(); private fan: { g: GainNode; f: BiquadFilterNode } | null = null; private tones = new Map<string, { o: OscillatorNode; g: GainNode }>();
+  configure(c: AudioCfg) { this.cfg = c; if (this.ctx) this.master.gain.setTargetAtTime(c.enabled ? c.volume : 0, this.ctx.currentTime, 0.05); if (!c.enabled) this.setTones(new Map()); }
+  /** El navegador sólo permite audio tras un gesto del usuario. */
+  unlock() { if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; } try { this.ctx = new AudioContext(); } catch { return; } this.master = this.ctx.createGain(); this.master.gain.value = this.cfg.enabled ? this.cfg.volume : 0; const comp = this.ctx.createDynamicsCompressor(); this.master.connect(comp).connect(this.ctx.destination); this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  private env(peak: number, dur: number, at = 0) { const c = this.ctx!, g = c.createGain(), t = c.currentTime + at; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); g.connect(this.master); return g; }
+  private tone(f: number, dur: number, v: number, type: OscillatorType = 'square', to?: number, at = 0) { const c = this.ctx!, o = c.createOscillator(), t = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur); o.connect(this.env(v, dur, at)); o.start(t); o.stop(t + dur + 0.02); }
+  private hiss(f: number, q: number, dur: number, v: number, at = 0, type: BiquadFilterType = 'bandpass') { const c = this.ctx!, s = c.createBufferSource(), b = c.createBiquadFilter(), t = c.currentTime + at; s.buffer = this.noise; b.type = type; b.frequency.value = f; b.Q.value = q; s.connect(b).connect(this.env(v, dur, at)); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02); }
+  play(s: Sound) {
+    if (!this.ctx || !this.cfg.enabled) return; const now = this.ctx.currentTime, gap = s === 'warn' ? 1.5 : s === 'relay' ? 0.03 : 0.05; if (now - (this.last.get(s) ?? -9) < gap) return; this.last.set(s, now); const u = this.cfg.ui, a = this.cfg.alerts;
+    switch (s) {
+      case 'click': this.hiss(2600, 2, 0.02, 0.22 * u); break; case 'place': this.hiss(900, 1.5, 0.05, 0.3 * u); this.tone(190, 0.05, 0.12 * u, 'triangle', 120); break;
+      case 'switchOn': this.hiss(3200, 3, 0.018, 0.4 * u); this.hiss(1500, 3, 0.03, 0.4 * u, 0.035); break; case 'switchOff': this.hiss(1700, 3, 0.02, 0.4 * u); this.hiss(1000, 3, 0.03, 0.35 * u, 0.03); break;
+      case 'wire': this.hiss(4200, 5, 0.015, 0.3 * u); this.tone(620, 0.05, 0.08 * u, 'triangle', 880); break; case 'cut': this.hiss(5200, 4, 0.03, 0.3 * u); break;
+      case 'power': this.hiss(700, 2, 0.05, 0.5 * u); this.tone(60, 0.5, 0.16 * u, 'sawtooth', 120); this.tone(7800, 0.4, 0.012 * u, 'sine', 9500, 0.05); break; case 'powerOff': this.hiss(600, 2, 0.05, 0.45 * u); this.tone(120, 0.35, 0.12 * u, 'sawtooth', 40); break;
+      case 'relay': this.hiss(2100, 4, 0.014, 0.5 * u); this.tone(240, 0.02, 0.12 * u, 'square', 140); break; case 'beep': this.tone(2050, 0.09, 0.09 * a, 'sine'); break; case 'warn': this.tone(740, 0.12, 0.06 * a, 'triangle'); this.tone(590, 0.16, 0.06 * a, 'triangle', undefined, 0.15); break;
+      case 'spark': for (let i = 0; i < 4; i++) this.hiss(5200 - i * 500, 1, 0.02 + i * 0.008, 0.45 * a, i * 0.028); break; case 'pop': this.tone(170, 0.12, 0.4 * a, 'triangle', 45); this.hiss(1500, 0.7, 0.09, 0.5 * a); this.hiss(4500, 1, 0.3, 0.12 * a, 0.06); break; case 'fizz': this.hiss(3800, 0.8, 0.7, 0.1 * a); break; case 'melt': this.hiss(2800, 3, 0.03, 0.4 * a); this.tone(1400, 0.05, 0.05 * a, 'sine', 500); break;
+      case 'repair': [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 0.07 * u, 'triangle', undefined, i * 0.07)); break; case 'success': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.2, 0.08 * u, 'triangle', undefined, i * 0.09)); break; case 'error': this.tone(170, 0.14, 0.1 * u, 'square', 130); break;
+    }
+  }
+  /** Zumbadores activos: identificador -> frecuencia. */
+  setTones(want: Map<string, number>) { if (!this.ctx) return; const t = this.ctx.currentTime; for (const [k, x] of this.tones) if (!want.has(k)) { x.g.gain.setTargetAtTime(0, t, 0.01); x.o.stop(t + 0.08); this.tones.delete(k); } if (!this.cfg.enabled) return; for (const [k, f] of want) { const e = this.tones.get(k); if (e) e.o.frequency.setTargetAtTime(f, t, 0.01); else if (this.tones.size < 6) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(), lp = this.ctx.createBiquadFilter(); lp.frequency.value = 2600; o.type = 'square'; o.frequency.value = f; g.gain.value = 0; g.gain.setTargetAtTime(0.045 * this.cfg.alerts, t, 0.01); o.connect(lp).connect(g).connect(this.master); o.start(); this.tones.set(k, { o, g }); } } }
+  /** Soplido de ventiladores y motores, 0..1. */
+  setFan(level: number) { if (!this.ctx) return; if (!this.fan) { if (level <= 0) return; const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 300; g.gain.value = 0; s.connect(f).connect(g).connect(this.master); s.start(); this.fan = { g, f }; } const t = this.ctx.currentTime; this.fan.g.gain.setTargetAtTime(Math.min(1, level) * 0.16 * this.cfg.ambient, t, 0.3); this.fan.f.frequency.setTargetAtTime(180 + 380 * Math.min(1, level), t, 0.3); }
+}
+export const audio = new Audio();
