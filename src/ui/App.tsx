@@ -51,11 +51,11 @@ export function App() {
   const V = VIEW[screen];
   return <div className={`app nav-${s.side}`}>
     <nav className="rack" aria-label="Secciones"><div className="brand"><b>Logic</b><b>Foundry</b></div>
-      {SCREENS.map(([id, name, ic]) => <button key={id} type="button" className={`module ${screen === id ? 'on' : ''}`} aria-current={screen === id ? 'page' : undefined} onClick={() => act.go(id)}><Lamp on={screen === id} /><Icon n={ic} /><span>{name}</span>{id === 'diagnostics' && hurt && <Lamp on c="bad" blink />}</button>)}
+      {SCREENS.map(([id, name, ic]) => <button key={id} type="button" title={name} className={`module ${screen === id ? 'on' : ''}`} aria-current={screen === id ? 'page' : undefined} onClick={() => act.go(id)}><Lamp on={screen === id} /><Icon n={ic} /><span>{name}</span>{id === 'diagnostics' && hurt && <Lamp on c="bad" blink />}</button>)}
       <div className="plate">{project ? <><strong title={project.name}>{project.name}</strong><span><Lamp on={running} blink />{running ? 'En marcha' : 'En pausa'}</span><span><Lamp on={dirty} c="accent" />{dirty ? 'Cambios sin guardar' : 'Guardado'}</span><Key small icon="save" onClick={() => void act.save()}>Guardar</Key></> : <span>Ningún proyecto abierto</span>}</div>
     </nav>
     <main key={screen} className={`screen s-${screen}`}><Guard><V /></Guard></main>
-    <div className="toasts" role="status" aria-live="polite">{toasts.map(t => <button type="button" title="Descartar" key={t.id} className={`toast ${t.kind}`} onClick={() => useStore.setState(q => ({ toasts: q.toasts.filter(x => x.id !== t.id) }))}><Tape c={t.kind === 'bad' ? 'red' : t.kind === 'warn' ? 'amber' : 'black'}>{t.kind === 'bad' ? 'Avería' : t.kind === 'warn' ? 'Aviso' : t.kind === 'ok' ? 'Hecho' : 'Nota'}</Tape><p>{t.text}</p></button>)}</div>
+    <div className="toasts" role="status" aria-live="polite">{toasts.map(t => <button type="button" title="Descartar" key={t.id} className={`toast ${t.kind}`} onClick={() => useStore.setState(q => ({ toasts: q.toasts.filter(x => x.id !== t.id) }))}><Tape c={t.kind === 'bad' ? 'red' : t.kind === 'warn' ? 'amber' : 'black'}>{t.kind === 'bad' ? 'Fallo' : t.kind === 'warn' ? 'Aviso' : t.kind === 'ok' ? 'Hecho' : 'Nota'}</Tape><p>{t.text}</p></button>)}</div>
     <DialogHost />
   </div>;
 }

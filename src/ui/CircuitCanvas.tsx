@@ -12,7 +12,7 @@ import { audio } from '../platform/audio';
 
 export const ZOOMS = [0.25, 0.5, 1, 2, 3, 4, 5];
 export const PROBE_COLORS = ['#ffd23e', '#4ad8ff', '#ff7ad0', '#8dff6a', '#ff9a4a', '#b99aff', '#ffffff', '#6affd8'];
-interface View { cam: Pt; zoom: number }
+interface View { cam: Pt; w?: number; h?: number; zoom: number }
 const views = new Map<string, View>();
 /** Acciones del lienzo visible, para botones y atajos externos. */
 export const canvasApi: { fit(): void; zoom(d: number): void; center(): Pt; focus(ids: string[]): void; rotateGhost(): boolean; cancel(): boolean; /** Celda a coordenadas de la ventana. */ screen(x: number, y: number): Pt; pin(id: string, t: string): Pt; box(id: string): { x: number; y: number; w: number; h: number } } = { fit() {}, zoom() {}, center: () => ({ x: 0, y: 0 }), focus() {}, rotateGhost: () => false, cancel: () => false, screen: (x, y) => ({ x, y }), pin: () => ({ x: 0, y: 0 }), box: () => ({ x: 0, y: 0, w: 0, h: 0 }) };
@@ -25,8 +25,10 @@ export function CircuitCanvas({ mode }: { mode: 'edit' | 'run' }) {
   useEffect(() => {
     const c = cv.current!, h = host.current!, R = new SceneRenderer(); let raf = 0, drag: Drag | null = null, release: (() => void) | null = null, mouse: Pt = { x: 0, y: 0 }, inside = false, hover: string | null = null, rot: 0 | 1 | 2 | 3 = 0, cw = 0, ch = 0, ghost: Ghost = {}, lastFrame = 0, sigs: any[] = [], shift = false;
     const S = () => useStore.getState(), key = () => { const s = S(); return (s.project?.id ?? '') + (s.editDef ?? ''); }, circ = () => currentCircuit()!, cust = () => S().project?.customs ?? {};
-    const view = (): View => { let v = views.get(key()); if (!v) { views.set(key(), v = { cam: { x: 0, y: 0 }, zoom: S().settings.defaultZoom }); fit(v); } return v; };
-    const size = () => { cw = h.clientWidth; ch = h.clientHeight; };
+    const view = (): View => { let v = views.get(key()); if (!v) { views.set(key(), v = { cam: { x: 0, y: 0 }, zoom: S().settings.defaultZoom, w: cw, h: ch }); fit(v); shown = key(); } return v; };
+    let shown = '';
+    /** Conserva el centro si cambia el tamaño. Al entrar en una sala de otro tamaño, vuelve a encajar el circuito. */
+    const size = () => { const w = h.clientWidth, t = h.clientHeight; if (!w) return; const v = views.get(key()); cw = w; ch = t; if (v?.w && (v.w !== w || v.h !== t)) { if (shown !== key() && Object.keys(circ().comps).length) fit(v); else { v.cam = { x: v.cam.x - (w - v.w) / 2 / v.zoom, y: v.cam.y - (t - v.h!) / 2 / v.zoom }; } } if (v) { v.w = w; v.h = t; shown = key(); } };
     const local = (e: { clientX: number; clientY: number }): Pt => { const r = c.getBoundingClientRect(), k = h.clientWidth / (h.getBoundingClientRect().width || 1); return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; };
     const world = (p: Pt): Pt => { const v = view(); return { x: (v.cam.x + p.x / v.zoom) / U, y: (v.cam.y + p.y / v.zoom) / U }; };
     const snap = (p: Pt): Pt => { const g = S().settings.gridStep; return { x: Math.round(p.x / g) * g, y: Math.round(p.y / g) * g }; };

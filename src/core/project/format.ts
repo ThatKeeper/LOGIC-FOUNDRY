@@ -52,9 +52,9 @@ export function parse(text: string): { project: Project; warnings: string[] } {
   while (d.version < FORMAT_VERSION) d = MIGRATIONS[d.version](d);
   const warnings: string[] = [], base = newProject(String(d.name || 'Sin nombre'), d.created), customs = parseCustoms(d.customs, warnings), arr = (x: any) => (Array.isArray(x) ? x : []);
   const project: Project = {
-    ...base, id: typeof d.id === 'string' ? d.id : base.id, description: String(d.description ?? ''), tags: arr(d.tags).map(String), folder: String(d.folder ?? ''), template: !!d.template, updated: String(d.updated ?? base.updated),
+    ...base, id: /^[\w-]{1,128}$/.test(d.id) ? d.id : base.id, description: String(d.description ?? ''), tags: arr(d.tags).map(String), folder: String(d.folder ?? ''), template: !!d.template, updated: String(d.updated ?? base.updated),
     customs, circuit: cleanCircuit(d.circuit, customs, warnings), damage: d.damage && typeof d.damage === 'object' ? d.damage : {}, accidents: arr(d.accidents), settings: { ...defaultSettings(), ...(d.settings ?? {}) },
-    versions: arr(d.versions), log: arr(d.log), program: { source: String(d.program?.source ?? ''), target: d.program?.target }, probes: arr(d.probes), sim: d.sim, challenge: d.challenge,
+    versions: arr(d.versions).filter(v => v?.circuit).map(v => { const cs = parseCustoms(v.customs, warnings); return { ...v, id: String(v.id), name: String(v.name ?? ''), date: String(v.date ?? base.created), customs: cs, circuit: cleanCircuit(v.circuit, cs, warnings), damage: v.damage && typeof v.damage === 'object' ? v.damage : {} }; }), log: arr(d.log), program: { source: String(d.program?.source ?? ''), target: d.program?.target }, probes: arr(d.probes), sim: d.sim, challenge: d.challenge,
   };
   return { project, warnings };
 }
