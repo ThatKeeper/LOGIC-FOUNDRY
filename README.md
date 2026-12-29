@@ -4,6 +4,8 @@ Laboratorio de electrónica digital en pixel art: diseña circuitos, simúlalos,
 
 Aplicación de escritorio para Windows, macOS y Linux (Tauri, React y TypeScript). También funciona en un navegador moderno.
 
+**[Pruébalo en el navegador](https://thatkeeper.github.io/LOGIC-FOUNDRY/)**. Los proyectos se guardan en tu navegador.
+
 ## Empezar
 
 Requisitos: Node 22 o posterior. Para la versión de escritorio, Rust estable y las [dependencias de Tauri](https://v2.tauri.app/start/prerequisites/) de tu sistema.
